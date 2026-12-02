@@ -91,6 +91,17 @@ class Paygatedotto extends \Opencart\System\Engine\Controller {
 			$json['error'] = $this->language->get('error_permission');
 		}
 
+		// The store's own PayGate connection is required: own checkout domain + dedicated endpoint or own API domain
+		if (!$json) {
+			$domain = self::cleanHost((string)($this->request->post['payment_paygatedotto_custom_domain'] ?? ''));
+			$api = self::cleanHost((string)($this->request->post['payment_paygatedotto_api_domain'] ?? ''));
+			if ($domain === '' || self::isPayGateHost($domain)) {
+				$json['error'] = $this->language->get('error_domain');
+			} elseif ($api === '' || (self::isPayGateHost($api) && !preg_match('/^api-(?:[a-z0-9]{1,34}-)?[0-9a-f]{24}\.paygate\.to$/', $api))) {
+				$json['error'] = $this->language->get('error_api_domain');
+			}
+		}
+
 		if (!$json) {
 			$this->load->model('setting/setting');
 
@@ -109,5 +120,18 @@ class Paygatedotto extends \Opencart\System\Engine\Controller {
 
 		$this->response->addHeader('Content-Type: application/json');
 		$this->response->setOutput(json_encode($json));
+	}
+
+	// A domain setting reduced to a lowercase host ('' when empty or invalid)
+	private static function cleanHost(string $value): string {
+		$host = strtolower(trim($value));
+		$host = preg_replace('#^https?://#', '', $host);
+		$host = rtrim(explode('/', $host, 2)[0], '.');
+		return preg_match('/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $host) ? $host : '';
+	}
+
+	// PayGate's own addresses (paygate.to / paygate.sbs and their subdomains)
+	private static function isPayGateHost(string $host): bool {
+		return $host === 'paygate.to' || $host === 'paygate.sbs' || (bool)preg_match('/\.paygate\.(to|sbs)$/', $host);
 	}
 }

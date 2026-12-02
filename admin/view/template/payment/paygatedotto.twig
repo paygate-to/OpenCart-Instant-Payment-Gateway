@@ -37,14 +37,15 @@
 		  <div class="mb-3 row">
             <label class="col-sm-2 col-form-label">{{ entry_domain }}</label>
             <div class="col-sm-10">
-              <input name="payment_paygatedotto_custom_domain" value="{{ payment_paygatedotto_custom_domain }}" placeholder="checkout.paygate.to" class="form-control" />
+              <input name="payment_paygatedotto_custom_domain" value="{{ payment_paygatedotto_custom_domain }}" placeholder="checkout.yourdomain.com" class="form-control" />
+              <div class="form-text">{{ help_domain }}</div>
             </div>
           </div>
 		  
 		  <div class="mb-3 row">
             <label class="col-sm-2 col-form-label">{{ entry_api_domain }}</label>
             <div class="col-sm-10">
-              <input name="payment_paygatedotto_api_domain" value="{{ payment_paygatedotto_api_domain }}" placeholder="api.paygate.to" class="form-control" />
+              <input name="payment_paygatedotto_api_domain" value="{{ payment_paygatedotto_api_domain }}" placeholder="api-yourshop-1a2b3c4d5e6f7a8b9c0d1e2f.paygate.to" class="form-control" />
               <div class="form-text">{{ help_api_domain }}</div>
             </div>
           </div>

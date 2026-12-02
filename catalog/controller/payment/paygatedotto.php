@@ -44,12 +44,17 @@ class Paygatedotto extends \Opencart\System\Engine\Controller {
 					$json['error'] = $this->language->get('error_payment_method');
 				}
 
+				// The store's own PayGate connection (API endpoint + checkout domain) is required
+				if (!$json && ($this->apiHost() === '' || $this->checkoutHost() === '')) {
+					$json['error'] = $this->language->get('error_not_configured');
+				}
+
 				if (!$json) {
 					$order_id = $this->session->data['order_id'];
 					$order = $this->model_checkout_order->getOrder($order_id);
 
 					$wallet = $this->config->get('payment_paygatedotto_wallet_address');
-					$domain = $this->config->get('payment_paygatedotto_custom_domain') ?: 'checkout.paygate.to';
+					$domain = $this->checkoutHost();
 
 					// Order total in the order's currency as a plain number (no symbols or
 					// thousands separators, so totals of 1,000 and more work)
@@ -75,7 +80,7 @@ class Paygatedotto extends \Opencart\System\Engine\Controller {
 						$comment .='<br>ipn_token:'.$wallet_resp['ipn_token'];
 						$this->model_checkout_order->addHistory($order_id, 1, $comment, false);
 						// Multi-provider Hosted Payment Page
-						$redirect_url = "https://{$domain}/pay.php?address={$address_in}&amount={$amount}&email={$email}&currency={$currency}";
+						$redirect_url = "https://{$domain}/pay.php?address={$address_in}&amount={$amount}&email={$email}&currency={$currency}&domain=" . rawurlencode($domain);
 
 						$json['redirect'] = $redirect_url;
 					}
@@ -251,15 +256,33 @@ class Paygatedotto extends \Opencart\System\Engine\Controller {
 		return (string)$query->row['value'];
 	}
 
-	// API host: dedicated API endpoint from settings, or the shared api.paygate.to when empty/invalid
-	private function apiHost(): string {
-		$host = strtolower(trim((string)$this->config->get('payment_paygatedotto_api_domain')));
+	// A domain setting reduced to a lowercase host ('' when empty or invalid)
+	private static function cleanHost(string $value): string {
+		$host = strtolower(trim($value));
 		$host = preg_replace('#^https?://#', '', $host);
 		$host = rtrim(explode('/', $host, 2)[0], '.');
-		if ($host === '' || !preg_match('/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $host)) {
-			return 'api.paygate.to';
+		return preg_match('/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $host) ? $host : '';
+	}
+
+	// PayGate's own addresses (paygate.to / paygate.sbs and their subdomains)
+	private static function isPayGateHost(string $host): bool {
+		return $host === 'paygate.to' || $host === 'paygate.sbs' || (bool)preg_match('/\.paygate\.(to|sbs)$/', $host);
+	}
+
+	// API host: the dedicated API endpoint (api-….paygate.to) or your own API domain from settings.
+	// The shared api.paygate.to no longer accepts store traffic: '' when not set up.
+	private function apiHost(): string {
+		$host = self::cleanHost((string)$this->config->get('payment_paygatedotto_api_domain'));
+		if (preg_match('/^api-(?:[a-z0-9]{1,34}-)?[0-9a-f]{24}\.paygate\.to$/', $host)) {
+			return $host;
 		}
-		return $host;
+		return self::isPayGateHost($host) ? '' : $host;
+	}
+
+	// Your own checkout domain; PayGate addresses such as checkout.paygate.to are not accepted ('' when not set up)
+	private function checkoutHost(): string {
+		$host = self::cleanHost((string)$this->config->get('payment_paygatedotto_custom_domain'));
+		return self::isPayGateHost($host) ? '' : $host;
 	}
 	
 	// Simple helper to GET remote URL
